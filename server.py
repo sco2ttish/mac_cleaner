@@ -1,0 +1,125 @@
+"""Localhost HTTP server: serve the dashboard + scan data, and handle delete/config."""
+
+from __future__ import annotations
+
+import json
+import urllib.parse
+from dataclasses import asdict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import providers
+import safety
+from scan import ScanItem
+
+
+class Handler(BaseHTTPRequestHandler):
+    items: list[ScanItem] = []
+    files: list = []
+    llm: dict = {}
+    meta: dict = {}
+    token: str = ""
+    dashboard_path: str = ""
+
+    def _send_json(self, code: int, obj) -> None:
+        body = json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_html(self, code: int, text: str) -> None:
+        body = text.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json(self) -> dict:
+        length = int(self.headers.get("Content-Length") or 0)
+        if length == 0:
+            return {}
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except json.JSONDecodeError:
+            return {}
+
+    def _data_payload(self) -> dict:
+        return {
+            "items": [asdict(i) for i in self.items],
+            "files": self.files,
+            "llm": self.llm,
+            "meta": self.meta,
+        }
+
+    def do_GET(self):
+        path = urllib.parse.urlparse(self.path).path
+        if path == "/":
+            try:
+                text = Path(self.dashboard_path).read_text()
+                self._send_html(200, text)
+            except OSError:
+                self._send_json(500, {"error": "dashboard not found"})
+        elif path == "/data":
+            self._send_json(200, self._data_payload())
+        elif path == "/config":
+            self._send_json(200, providers.config_summary())
+        else:
+            self._send_json(404, {"error": "not found"})
+
+    def do_POST(self):
+        path = urllib.parse.urlparse(self.path).path
+        body = self._read_json()
+        if path == "/delete":
+            self._handle_delete(body)
+        elif path == "/config":
+            self._handle_config(body)
+        else:
+            self._send_json(404, {"error": "not found"})
+
+    def _handle_delete(self, body: dict) -> None:
+        if body.get("token") != self.token:
+            self._send_json(403, {"error": "bad token"})
+            return
+        mode = body.get("mode", "trash")
+        paths = body.get("paths", [])
+        accepted, rejected = safety.validate_selection(paths, self.items)
+        results = [{"path": p, **safety.delete_path(p, mode)} for p in accepted]
+        self._send_json(200, {"results": results, "rejected": rejected})
+
+    def _handle_config(self, body: dict) -> None:
+        if body.get("token") != self.token:
+            self._send_json(403, {"error": "bad token"})
+            return
+        provider_name = body.get("provider")
+        secret_keys = ("api_key", "client_id", "client_secret", "model", "folder_id")
+        secrets = {k: v for k, v in body.items() if k in secret_keys and v}
+        try:
+            providers.save_config(provider_name, secrets)
+        except Exception as e:
+            self._send_json(500, {"error": str(e)})
+            return
+        self._send_json(200, providers.config_summary())
+
+    def log_message(self, format, *args):
+        pass  # silence per-request logging
+
+
+def create_server(data: dict, port: int, token: str) -> ThreadingHTTPServer:
+    Handler.items = data.get("items", [])
+    Handler.files = data.get("files", [])
+    Handler.llm = data.get("llm", {})
+    Handler.meta = data.get("meta", {})
+    Handler.token = token
+    Handler.dashboard_path = str(Path(__file__).parent / "dashboard.html")
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def run(data: dict, port: int, token: str) -> None:
+    server = create_server(data, port, token)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
