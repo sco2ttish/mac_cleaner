@@ -35,7 +35,6 @@ CACHE_WHITELIST: list[Path] = [
     _HOME / "Library" / "Caches",
     _HOME / "Library" / "Logs",
     _HOME / "Library" / "Developer" / "Xcode" / "DerivedData",
-    _HOME / "Library" / "Developer" / "CoreSimulator",
 ]
 
 # Name patterns that signal a superseded copy / backup.

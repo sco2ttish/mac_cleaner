@@ -1,4 +1,5 @@
 <meta name="claude:viewport-fit-sides" content="cover">
+<meta name="referrer" content="no-referrer">
 <title>Mac Storage Scan</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
@@ -401,7 +402,7 @@
       const data = await resp.json();
       let html = '';
       (data.results || []).forEach(r => {
-        html += `<div class="result-line ${r.status === 'ok' ? 'ok' : 'err'}">${esc(r.path)} — ${r.status === 'ok' ? r.message : r.message}</div>`;
+        html += `<div class="result-line ${r.status === 'ok' ? 'ok' : 'err'}">${esc(r.path)} — ${esc(r.message)}</div>`;
       });
       (data.rejected || []).forEach(r => { html += `<div class="result-line err">${esc(r.path)} — rejected: ${esc(r.reason)}</div>`; });
       $('#deleteResult').innerHTML = html || '<div class="result-line">Nothing happened.</div>';

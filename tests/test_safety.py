@@ -67,6 +67,25 @@ class SafetyTest(unittest.TestCase):
         self.assertEqual(os.path.realpath(accepted[0]), os.path.realpath(str(f)))
         self.assertEqual(rejected, [])
 
+    def test_rejects_selected_path_that_resolves_to_other_scan_item(self):
+        # Selecting a symlink must not delete a different scanned item.
+        real_item = self.tmp / ".nvm"
+        real_item.mkdir()
+        link = self.tmp / "Caches"
+        link.symlink_to(real_item)
+        items = [ScanItem(path=str(real_item), bytes=0, kind="appdata")]
+        accepted, rejected = safety.validate_selection([str(link)], items)
+        self.assertEqual(accepted, [])
+        self.assertTrue(any("not in scan" in r["reason"] for r in rejected))
+
+    def test_rejects_non_selectable_item(self):
+        snap = self.tmp / "snapshot"
+        snap.mkdir()
+        items = [ScanItem(path=str(snap), bytes=0, kind="backup", selectable=False)]
+        accepted, rejected = safety.validate_selection([str(snap)], items)
+        self.assertEqual(accepted, [])
+        self.assertTrue(any("selectable" in r["reason"] for r in rejected))
+
     def test_trash_collision_renames(self):
         safety.TRASH.mkdir(parents=True, exist_ok=True)
         (safety.TRASH / "collision.txt").write_text("ORIGINAL")

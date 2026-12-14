@@ -23,11 +23,11 @@ def validate_selection(
 
     Guards, in order: protected-dir (lexical), exists, stays inside HOME
     after symlink resolution, not resolving into a protected dir (symlink
-    traversal), and membership in the current scan results. Returns the
-    resolved path for any accepted entry so deletion never re-traverses a
-    symlink component.
+    traversal), membership of the SELECTED path in the scan results, and
+    that the matched item is selectable. Returns the resolved path for any
+    accepted entry so deletion never re-traverses a symlink component.
     """
-    item_paths = {os.path.realpath(i.path) for i in items}
+    items_by_path = {os.path.abspath(i.path): i for i in items}
     accepted: list[str] = []
     rejected: list[dict] = []
 
@@ -56,8 +56,13 @@ def validate_selection(
             )
             continue
 
-        if os.path.realpath(str(real)) not in item_paths:
+        # Match the SELECTED path (a real scan item), not its resolved target.
+        item = items_by_path.get(os.path.abspath(p))
+        if item is None:
             rejected.append({"path": p, "reason": "not in scan results"})
+            continue
+        if not item.selectable or item.tier == "keep":
+            rejected.append({"path": p, "reason": "item is not selectable"})
             continue
 
         accepted.append(str(real))

@@ -16,7 +16,6 @@ CACHE_DIRS = [
     "Library/Caches",
     "Library/Logs",
     "Library/Developer/Xcode/DerivedData",
-    "Library/Developer/CoreSimulator",
 ]
 
 # Known app-data dirs (relative to home) — deleting affects the owning app.
@@ -26,6 +25,7 @@ APPDATA_DIRS = [
     ".local/share",
     ".dsh",
     ".dotnet",
+    "Library/Developer/CoreSimulator",  # simulator devices/app data, not a cache
 ]
 
 IOS_BACKUP = "Library/Application Support/MobileSync/Backup"

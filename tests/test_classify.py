@@ -45,6 +45,13 @@ class ClassifyTest(unittest.TestCase):
         )
         self.assertEqual(heuristic_tier(item), "keep")
 
+    def test_coresimulator_is_review(self):
+        # Simulator devices/app data is not a regenerable cache — must not be "safe".
+        item = ScanItem(
+            path=str(HOME / "Library" / "Developer" / "CoreSimulator"), bytes=0, kind="cache"
+        )
+        self.assertEqual(heuristic_tier(item), "review")
+
 
 if __name__ == "__main__":
     unittest.main()
