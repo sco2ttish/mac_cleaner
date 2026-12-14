@@ -67,6 +67,12 @@
   .tile.good .v { color: var(--good); } .tile.warn .v { color: var(--warn); }
 
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0 8px; }
+  .statusbar { display: none; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 10px 14px; margin: 12px 0 4px; }
+  .statusbar.show { display: flex; }
+  .statusbar .bar-track { flex: 1; height: 8px; background: var(--bar-track); border-radius: 4px; overflow: hidden; }
+  .statusbar .bar-fill { height: 100%; width: 35%; background: var(--accent); border-radius: 4px; animation: scan-slide 1.1s ease-in-out infinite; }
+  @keyframes scan-slide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+  .statusbar .label { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
   .btn {
     font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
     border: 1px solid var(--border); background: var(--surface); color: var(--fg);
@@ -185,6 +191,12 @@
     <button class="btn" id="rescanBtn">Re-scan</button>
     <button class="btn" id="quitBtn">Quit</button>
   </div>
+
+  <div class="statusbar" id="statusbar">
+    <div class="bar-track"><div class="bar-fill"></div></div>
+    <span class="label" id="statusLabel">Scanning…</span>
+  </div>
+
   <div class="chips" role="group" aria-label="Filter">
     <button class="chip" data-filter="all" aria-pressed="true">All</button>
     <button class="chip" data-filter="safe" aria-pressed="false">Safe</button>
@@ -508,9 +520,24 @@
   });
 
   // re-scan + quit
+  let progressTimer = null;
+  function stopProgress() {
+    if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
+    $('#statusbar').classList.remove('show');
+  }
+  async function pollProgress() {
+    try {
+      const resp = await fetch('/progress');
+      const p = await resp.json();
+      if (p.phase) $('#statusLabel').textContent = p.phase;
+      if (!p.running) stopProgress();
+    } catch (e) {}
+  }
   $('#rescanBtn').onclick = async () => {
     const btn = $('#rescanBtn'); btn.disabled = true; btn.textContent = 'Scanning…';
-    $('#providerBadge').textContent = 'Scanning…';
+    $('#statusbar').classList.add('show');
+    $('#statusLabel').textContent = 'Scanning…';
+    progressTimer = setInterval(pollProgress, 500);
     try {
       const resp = await fetch('/rescan', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ token: TOKEN }) });
       const data = await resp.json();
@@ -518,8 +545,9 @@
       selected.clear();
       render();
     } catch (e) {
-      $('#providerBadge').textContent = 'Re-scan failed';
+      $('#statusLabel').textContent = 'Re-scan failed';
     } finally {
+      stopProgress();
       btn.disabled = false; btn.textContent = 'Re-scan';
     }
   };

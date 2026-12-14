@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import progress
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -128,6 +129,7 @@ def _collect_snapshots() -> list[ScanItem]:
 def collect_items(home: Path) -> list[ScanItem]:
     """Read-only scan of `home`, returning cache/appdata/bigfile/backup items."""
     items: list[ScanItem] = []
+    progress.set_phase("Measuring caches and app data…")
 
     for rel in CACHE_DIRS:
         p = home / rel
@@ -143,8 +145,10 @@ def collect_items(home: Path) -> list[ScanItem]:
                 ScanItem(path=str(p), bytes=_dir_size_bytes(p), kind="appdata", details=_dir_listing(p))
             )
 
+    progress.set_phase("Finding large files…")
     items.extend(_collect_big_files(home))
 
+    progress.set_phase("Scanning backups…")
     # Old backups: *.previous / *.old directory copies.
     for p in _find_paths(
         home, ["-type", "d", "(", "-name", "*.previous", "-o", "-name", "*.old", ")"]

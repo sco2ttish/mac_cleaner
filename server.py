@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import threading
 import time
 import urllib.parse
@@ -11,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import providers
+import progress
 import safety
 from scan import ScanItem
 
@@ -74,6 +76,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, self._data_payload())
         elif path == "/config":
             self._send_json(200, providers.config_summary())
+        elif path == "/progress":
+            self._send_json(200, progress.get())
         else:
             self._send_json(404, {"error": "not found"})
 
@@ -121,7 +125,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             providers.save_config(provider_name, secrets)
         except Exception as e:
-            self._send_json(500, {"error": str(e)})
+            print(f"[mac-cleaner] save config error: {e}", file=sys.stderr)
+            self._send_json(500, {"error": "could not save config"})
             return
         self._send_json(200, providers.config_summary())
 
@@ -142,7 +147,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             data = type(self).rescan_fn()
         except Exception as e:
-            self._send_json(500, {"error": str(e)})
+            print(f"[mac-cleaner] rescan error: {e}", file=sys.stderr)
+            self._send_json(500, {"error": "rescan failed"})
             return
         type(self).items = data.get("items", [])
         type(self).files = data.get("files", [])

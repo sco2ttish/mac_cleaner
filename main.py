@@ -12,6 +12,7 @@ from pathlib import Path
 
 import classify
 import llm
+import progress
 import providers
 import scan
 import server
@@ -59,10 +60,12 @@ def _largest_files(items: list[scan.ScanItem]) -> list[dict]:
 
 def build_payload(home: Path) -> dict:
     items = scan.collect_items(home)
+    progress.set_phase("Classifying…")
     for item in items:
         item.tier = classify.heuristic_tier(item)
         item.selectable = item.tier != "keep"
 
+    progress.set_phase("Asking the LLM for descriptions…")
     provider = providers.load_config()
     verdicts = llm.enrich(items, provider)
     for item in items:
@@ -78,6 +81,7 @@ def build_payload(home: Path) -> dict:
         "provider": provider.name if provider else None,
         "scan_time": time.strftime("%Y-%m-%d %H:%M"),
     }
+    progress.done()
     return {
         "items": items,
         "files": _largest_files(items),
