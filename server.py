@@ -102,7 +102,16 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(403, {"error": "bad token"})
             return
         provider_name = body.get("provider")
-        secret_keys = ("api_key", "client_id", "client_secret", "model", "folder_id")
+        secret_keys = (
+            "api_key",
+            "client_id",
+            "client_secret",
+            "model",
+            "folder_id",
+            "api_type",
+            "base_url",
+            "extra_headers",
+        )
         secrets = {k: v for k, v in body.items() if k in secret_keys and v}
         try:
             providers.save_config(provider_name, secrets)

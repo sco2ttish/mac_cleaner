@@ -74,6 +74,27 @@ def _has_credentials(p: Provider) -> bool:
 
 def _from_config(cfg: dict) -> Provider | None:
     name = cfg.get("provider")
+
+    if name == "custom":
+        api_type = cfg.get("api_type")
+        base_url = cfg.get("base_url")
+        model = cfg.get("model")
+        if api_type not in ("openai", "anthropic") or not base_url or not model:
+            return None
+        headers = cfg.get("extra_headers") or {}
+        if not isinstance(headers, dict):
+            headers = {}
+        auth = "anthropic_key" if api_type == "anthropic" else "bearer_key"
+        return Provider(
+            name="custom",
+            api_type=api_type,
+            base_url=str(base_url).rstrip("/"),
+            auth=auth,
+            model=model,
+            api_key=cfg.get("api_key"),
+            extra_headers=dict(headers),
+        )
+
     if name not in REGISTRY:
         return None
     p = replace(REGISTRY[name])

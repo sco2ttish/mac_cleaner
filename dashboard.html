@@ -237,6 +237,8 @@
         <option value="anthropic">Anthropic (Claude)</option>
         <option value="yandexgpt">YandexGPT</option>
         <option value="gigachat">GigaChat</option>
+        <option value="custom-openai">Custom — OpenAI-compatible</option>
+        <option value="custom-anthropic">Custom — Anthropic-compatible</option>
       </select>
     </div>
     <div id="providerFields"></div>
@@ -421,17 +423,28 @@
 
   // settings
   const PROVIDER_FIELDS = {
-    openai: [{k:'api_key', label:'API key', type:'password'}],
-    anthropic: [{k:'api_key', label:'API key', type:'password'}],
-    yandexgpt: [{k:'api_key', label:'API key', type:'password'}, {k:'folder_id', label:'Folder ID', type:'text'}],
-    gigachat: [{k:'client_id', label:'Client ID', type:'text'}, {k:'client_secret', label:'Client secret', type:'password'}],
+    openai: [{k:'api_key', label:'API key', type:'password'}, {k:'model', label:'Model (optional)', type:'text'}],
+    anthropic: [{k:'api_key', label:'API key', type:'password'}, {k:'model', label:'Model (optional)', type:'text'}],
+    yandexgpt: [{k:'api_key', label:'API key', type:'password'}, {k:'folder_id', label:'Folder ID', type:'text'}, {k:'model', label:'Model (optional)', type:'text'}],
+    gigachat: [{k:'client_id', label:'Client ID', type:'text'}, {k:'client_secret', label:'Client secret', type:'password'}, {k:'model', label:'Model (optional)', type:'text'}],
+    'custom-openai': [
+      {k:'base_url', label:'Base URL', type:'text', ph:'https://api.example.com/v1'},
+      {k:'model', label:'Model', type:'text'},
+      {k:'api_key', label:'API key', type:'password'},
+      {k:'extra_headers', label:'Extra headers (JSON, optional)', type:'text', ph:'{"x-custom":"value"}'},
+    ],
+    'custom-anthropic': [
+      {k:'base_url', label:'Base URL', type:'text', ph:'https://api.example.com'},
+      {k:'model', label:'Model', type:'text'},
+      {k:'api_key', label:'API key', type:'password'},
+      {k:'extra_headers', label:'Extra headers (JSON, optional)', type:'text', ph:'{"x-custom":"value"}'},
+    ],
   };
   function renderFields() {
     const prov = $('#providerSelect').value;
     const fields = PROVIDER_FIELDS[prov] || [];
     $('#providerFields').innerHTML = fields.map(f => `
-      <div class="field"><label>${f.label}</label><input type="${f.type}" data-key="${f.k}" autocomplete="off"></div>`).join('')
-      + `<div class="field"><label>Model (optional)</label><input type="text" data-key="model" placeholder="default"></div>`;
+      <div class="field"><label>${f.label}</label><input type="${f.type}" data-key="${f.k}" autocomplete="off" placeholder="${f.ph || ''}"></div>`).join('');
   }
   $('#providerSelect').onchange = renderFields;
   $('#settingsBtn').onclick = async () => {
@@ -446,8 +459,23 @@
   };
   $('#cancelSettings').onclick = () => { $('#settingsModal').hidden = true; };
   $('#saveSettings').onclick = async () => {
-    const body = { token: TOKEN, provider: $('#providerSelect').value };
-    document.querySelectorAll('#providerFields input[data-key]').forEach(inp => { if (inp.value.trim()) body[inp.dataset.key] = inp.value.trim(); });
+    const prov = $('#providerSelect').value;
+    const body = { token: TOKEN };
+    if (prov === 'custom-openai' || prov === 'custom-anthropic') {
+      body.provider = 'custom';
+      body.api_type = prov === 'custom-openai' ? 'openai' : 'anthropic';
+    } else {
+      body.provider = prov;
+    }
+    document.querySelectorAll('#providerFields input[data-key]').forEach(inp => {
+      const v = inp.value.trim();
+      if (!v) return;
+      if (inp.dataset.key === 'extra_headers') {
+        try { body.extra_headers = JSON.parse(v); } catch (e) {}
+      } else {
+        body[inp.dataset.key] = v;
+      }
+    });
     const btn = $('#saveSettings'); btn.disabled = true;
     try {
       const resp = await fetch('/config', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
