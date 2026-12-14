@@ -22,7 +22,10 @@ def validate_selection(
     """Split `paths` into accepted paths and rejections with reasons.
 
     Guards, in order: protected-dir (lexical), exists, stays inside HOME
-    after symlink resolution, and membership in the current scan results.
+    after symlink resolution, not resolving into a protected dir (symlink
+    traversal), and membership in the current scan results. Returns the
+    resolved path for any accepted entry so deletion never re-traverses a
+    symlink component.
     """
     item_paths = {os.path.realpath(i.path) for i in items}
     accepted: list[str] = []
@@ -47,12 +50,17 @@ def validate_selection(
         if not _is_under(real, HOME):
             rejected.append({"path": p, "reason": "resolves outside home (symlink escape)"})
             continue
+        if any(_is_under(real, root) for root in NEVER_DELETE):
+            rejected.append(
+                {"path": p, "reason": "resolves into a protected directory (symlink traversal)"}
+            )
+            continue
 
         if os.path.realpath(str(real)) not in item_paths:
             rejected.append({"path": p, "reason": "not in scan results"})
             continue
 
-        accepted.append(p)
+        accepted.append(str(real))
 
     return accepted, rejected
 

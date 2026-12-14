@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -43,12 +44,27 @@ class SafetyTest(unittest.TestCase):
         self.assertEqual(accepted, [])
         self.assertTrue(any("protected" in r["reason"] for r in rejected))
 
+    def test_rejects_symlink_into_protected_dir(self):
+        # Restore the real HOME so the resolved target (~/Documents) is "under home".
+        orig_home = safety.HOME
+        safety.HOME = Path.home().resolve()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                link = Path(tmp) / "link_to_docs"
+                link.symlink_to(Path.home() / "Documents")
+                accepted, rejected = safety.validate_selection([str(link)], [])
+        finally:
+            safety.HOME = orig_home
+        self.assertEqual(accepted, [])
+        self.assertTrue(any("protected" in r["reason"] for r in rejected))
+
     def test_accepts_valid_in_scan_path(self):
         f = self.tmp / "cache.bin"
         f.write_bytes(b"x")
         items = [ScanItem(path=str(f), bytes=1, kind="cache")]
         accepted, rejected = safety.validate_selection([str(f)], items)
-        self.assertEqual(accepted, [str(f)])
+        self.assertEqual(len(accepted), 1)
+        self.assertEqual(os.path.realpath(accepted[0]), os.path.realpath(str(f)))
         self.assertEqual(rejected, [])
 
     def test_trash_collision_renames(self):
