@@ -39,6 +39,7 @@
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; padding: 0; }
   body {
     background: var(--bg); color: var(--fg);
@@ -458,6 +459,9 @@
     } catch (e) {}
   };
   $('#cancelSettings').onclick = () => { $('#settingsModal').hidden = true; };
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.hidden = true; });
+  });
   $('#saveSettings').onclick = async () => {
     const prov = $('#providerSelect').value;
     const body = { token: TOKEN };
