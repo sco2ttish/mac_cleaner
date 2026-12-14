@@ -99,6 +99,7 @@
     background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px;
   }
   .row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+  .row .ghost { width: 18px; }
   .row .body { min-width: 0; }
   .row .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .row .name { font-weight: 600; font-size: 14.5px; }
@@ -293,7 +294,7 @@
 
   function rowHTML(item, i, max) {
     const pct = Math.max(3, Math.round(item.bytes / max * 100));
-    const check = item.selectable ? `<input type="checkbox" data-i="${i}">` : '';
+    const check = item.selectable ? `<input type="checkbox" data-i="${i}">` : '<span class="ghost"></span>';
     return `<div class="row ${item.tier}">
       ${check}
       <div class="body">
