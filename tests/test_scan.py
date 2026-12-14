@@ -1,7 +1,10 @@
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import scan
 from scan import collect_items
 
 
@@ -52,6 +55,21 @@ class ScanTest(unittest.TestCase):
                 any("sikarugir-10.0_6.previous" in p for p in backup_paths),
                 backup_paths,
             )
+
+    def test_bigfiles_found_despite_find_nonzero_exit(self):
+        # `find` exits non-zero on permission errors while still printing matches;
+        # the scan must not discard those matches.
+        with tempfile.TemporaryDirectory() as tmp:
+            big = Path(tmp) / "big.bin"
+            big.write_bytes(b"x")
+            fake = subprocess.CompletedProcess(
+                args=["find"], returncode=1, stdout=f"{big}\n", stderr="error"
+            )
+            with patch("scan.subprocess.run", return_value=fake):
+                items = scan._collect_big_files(Path(tmp))
+            self.assertEqual(len(items), 1)
+            self.assertEqual(items[0].path, str(big))
+            self.assertEqual(items[0].kind, "bigfile")
 
 
 if __name__ == "__main__":

@@ -35,6 +35,16 @@ class ClassifyTest(unittest.TestCase):
         item = ScanItem(path=str(HOME / "Library" / "CachesEvil"), bytes=0, kind="cache")
         self.assertNotEqual(heuristic_tier(item), "safe")
 
+    def test_claude_vm_is_keep(self):
+        item = ScanItem(
+            path=str(
+                HOME / "Library" / "Application Support" / "Claude" / "vm_bundles" / "claudevm.bundle" / "rootfs.img"
+            ),
+            bytes=0,
+            kind="bigfile",
+        )
+        self.assertEqual(heuristic_tier(item), "keep")
+
 
 if __name__ == "__main__":
     unittest.main()

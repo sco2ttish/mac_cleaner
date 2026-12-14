@@ -40,6 +40,8 @@ class ScanItem:
     note: str = ""
     details: list[tuple[str, int]] | None = None
     selectable: bool = True
+    tier: str = "review"  # 'safe' | 'review' | 'keep' — set by classify/main
+    llm: dict | None = None  # {tier, reason, confidence} — advisory, set by main
 
 
 def _dir_size_bytes(path: Path) -> int:
@@ -47,7 +49,8 @@ def _dir_size_bytes(path: Path) -> int:
     proc = subprocess.run(
         ["du", "-sk", str(path)], capture_output=True, text=True
     )
-    if proc.returncode != 0 or not proc.stdout.strip():
+    # `du` can exit non-zero on protected subdirs while still printing a total.
+    if not proc.stdout.strip():
         return 0
     try:
         return int(proc.stdout.split()[0]) * 1024
@@ -59,8 +62,8 @@ def _find_paths(home: Path, args: list[str]) -> list[Path]:
     proc = subprocess.run(
         ["find", str(home), *args], capture_output=True, text=True
     )
-    if proc.returncode != 0:
-        return []
+    # `find` exits non-zero on permission errors (protected dirs) while still
+    # printing valid matches to stdout — parse stdout regardless of exit code.
     return [Path(line) for line in proc.stdout.splitlines() if line.strip()]
 
 

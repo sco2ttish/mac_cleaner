@@ -23,6 +23,7 @@ NEVER_DELETE: list[Path] = [
     _HOME / ".ssh",
     _HOME / ".gnupg",
     _HOME / ".claude",
+    _HOME / "Library" / "Application Support" / "Claude",  # Claude Code VM bundle (active runtime)
 ]
 
 # Known-regenerable cache roots — safe to clear.
