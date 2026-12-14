@@ -60,6 +60,13 @@ class ServerTest(unittest.TestCase):
         with urllib.request.urlopen(url) as resp:
             return resp.status, json.loads(resp.read().decode())
 
+    def test_serves_dashboard(self):
+        base = self._start({"items": [], "files": [], "llm": {}, "meta": {}})
+        with urllib.request.urlopen(base + "/") as resp:
+            self.assertEqual(resp.status, 200)
+            html = resp.read().decode()
+        self.assertIn("<title>Mac Storage Scan</title>", html)
+
     def test_delete_endpoint_rejects_bad_token(self):
         base = self._start({"items": [], "files": [], "llm": {}, "meta": {}})
         status, _ = self._post(base + "/delete", {"token": "wrong", "mode": "trash", "paths": []})
