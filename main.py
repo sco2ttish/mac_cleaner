@@ -99,11 +99,8 @@ def main() -> None:
     print(f"Mac Cleaner serving at {url}")
     webbrowser.open(url)
 
-    try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        pass
+    # Block until the server shuts down (idle timeout); then exit.
+    server_thread.join()
 
 
 if __name__ == "__main__":

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 import urllib.parse
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,6 +22,10 @@ class Handler(BaseHTTPRequestHandler):
     meta: dict = {}
     token: str = ""
     dashboard_path: str = ""
+    last_activity: float = 0.0
+
+    def _mark(self) -> None:
+        type(self).last_activity = time.time()
 
     def _send_json(self, code: int, obj) -> None:
         body = json.dumps(obj).encode("utf-8")
@@ -55,6 +61,7 @@ class Handler(BaseHTTPRequestHandler):
         }
 
     def do_GET(self):
+        self._mark()
         path = urllib.parse.urlparse(self.path).path
         if path == "/":
             try:
@@ -70,6 +77,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "not found"})
 
     def do_POST(self):
+        self._mark()
         path = urllib.parse.urlparse(self.path).path
         body = self._read_json()
         if path == "/delete":
@@ -117,9 +125,21 @@ def create_server(data: dict, port: int, token: str) -> ThreadingHTTPServer:
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
+IDLE_SECONDS = 30 * 60  # shut down after 30 minutes without a request
+
+
 def run(data: dict, port: int, token: str) -> None:
     server = create_server(data, port, token)
+    Handler.last_activity = time.time()
+    serve_thread = threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True
+    )
+    serve_thread.start()
     try:
-        server.serve_forever()
+        while True:
+            time.sleep(5)
+            if time.time() - Handler.last_activity > IDLE_SECONDS:
+                break
     finally:
+        server.shutdown()
         server.server_close()
