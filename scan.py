@@ -67,6 +67,30 @@ def _find_paths(home: Path, args: list[str]) -> list[Path]:
     return [Path(line) for line in proc.stdout.splitlines() if line.strip()]
 
 
+def _dir_listing(path: Path, limit: int = 25) -> list[tuple[str, int]]:
+    """Top-level entries of a directory with sizes, largest first."""
+    try:
+        with os.scandir(path) as it:
+            entries = [e.path for e in it]
+    except OSError:
+        return []
+    if not entries:
+        return []
+    proc = subprocess.run(["du", "-sk", *entries], capture_output=True, text=True)
+    result: list[tuple[str, int]] = []
+    for line in proc.stdout.splitlines():
+        parts = line.split(None, 1)
+        if len(parts) != 2:
+            continue
+        try:
+            kb = int(parts[0])
+        except ValueError:
+            continue
+        result.append((Path(parts[1]).name, kb * 1024))
+    result.sort(key=lambda x: x[1], reverse=True)
+    return result[:limit]
+
+
 def _collect_big_files(home: Path) -> list[ScanItem]:
     items: list[ScanItem] = []
     for p in _find_paths(home, ["-type", "f", "-size", "+500M"]):
@@ -109,14 +133,14 @@ def collect_items(home: Path) -> list[ScanItem]:
         p = home / rel
         if p.exists():
             items.append(
-                ScanItem(path=str(p), bytes=_dir_size_bytes(p), kind="cache")
+                ScanItem(path=str(p), bytes=_dir_size_bytes(p), kind="cache", details=_dir_listing(p))
             )
 
     for rel in APPDATA_DIRS:
         p = home / rel
         if p.exists():
             items.append(
-                ScanItem(path=str(p), bytes=_dir_size_bytes(p), kind="appdata")
+                ScanItem(path=str(p), bytes=_dir_size_bytes(p), kind="appdata", details=_dir_listing(p))
             )
 
     items.extend(_collect_big_files(home))
@@ -126,13 +150,13 @@ def collect_items(home: Path) -> list[ScanItem]:
         home, ["-type", "d", "(", "-name", "*.previous", "-o", "-name", "*.old", ")"]
     ):
         items.append(
-            ScanItem(path=str(p), bytes=_dir_size_bytes(p), kind="backup")
+            ScanItem(path=str(p), bytes=_dir_size_bytes(p), kind="backup", details=_dir_listing(p))
         )
 
     ios = home / IOS_BACKUP
     if ios.exists():
         items.append(
-            ScanItem(path=str(ios), bytes=_dir_size_bytes(ios), kind="backup")
+            ScanItem(path=str(ios), bytes=_dir_size_bytes(ios), kind="backup", details=_dir_listing(ios))
         )
 
     if home == Path.home():

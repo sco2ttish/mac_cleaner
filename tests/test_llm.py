@@ -93,6 +93,17 @@ class LLMTest(unittest.TestCase):
         self.assertNotIn(keep.path, result)
         self.assertIn(review.path, result)
 
+    def test_prompt_includes_dir_contents(self):
+        item = ScanItem(
+            path="/x/.npm",
+            bytes=1,
+            kind="cache",
+            details=[("_cacache", 5_000_000_000), ("_npx", 1_600_000_000)],
+        )
+        prompt = llm._build_prompt([item])
+        self.assertIn("_cacache", prompt)
+        self.assertIn("_npx", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

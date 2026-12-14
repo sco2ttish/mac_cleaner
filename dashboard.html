@@ -108,8 +108,8 @@
   .pill.safe { background: var(--good-bg); color: var(--good); } .pill.safe .pd { background: var(--good); }
   .pill.review { background: var(--warn-bg); color: var(--warn); } .pill.review .pd { background: var(--warn); }
   .pill.keep { background: var(--keep-bg); color: var(--keep); } .pill.keep .pd { background: var(--keep); }
-  .llm-badge { font-size: 11.5px; color: var(--fg-2); background: var(--surface-2); border-radius: 6px; padding: 2px 7px; max-width: 100%; }
-  .llm-badge .conf { color: var(--fg-3); }
+  .llm-note { font-size: 13px; color: var(--fg-2); background: var(--surface-2); border-radius: 8px; padding: 7px 10px; line-height: 1.45; margin-top: 6px; }
+  .llm-note .conf { color: var(--fg-3); }
 
   .table { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
   .table .thead, .table .trow { display: grid; grid-template-columns: minmax(0,1.4fr) 90px 110px; gap: 12px; padding: 10px 15px; align-items: center; }
@@ -271,10 +271,10 @@
   function pill(tier) {
     return `<span class="pill ${tier}"><span class="pd"></span>${TIER_LABEL[tier] || tier}</span>`;
   }
-  function llmBadge(item) {
+  function llmNote(item) {
     if (!item.llm || !item.llm.reason) return '';
-    const conf = item.llm.confidence != null ? `<span class="conf">· ${Math.round(item.llm.confidence*100)}%</span>` : '';
-    return `<span class="llm-badge" title="${esc(item.llm.reason)}">${esc(item.llm.reason)}${conf}</span>`;
+    const conf = item.llm.confidence != null ? `<span class="conf"> · ${Math.round(item.llm.confidence*100)}% confident</span>` : '';
+    return `<div class="llm-note">${esc(item.llm.reason)}${conf}</div>`;
   }
 
   function rowHTML(item, i, max) {
@@ -283,9 +283,10 @@
     return `<div class="row ${item.tier}">
       ${check}
       <div class="body">
-        <div class="top"><span class="name">${esc(baseName(item.path))}</span>${pill(item.tier)}${llmBadge(item)}</div>
+        <div class="top"><span class="name">${esc(baseName(item.path))}</span>${pill(item.tier)}</div>
         <div class="path">${esc(shortPath(item.path))}</div>
         ${item.note ? `<div class="note">${esc(item.note)}</div>` : ''}
+        ${llmNote(item)}
       </div>
       <div class="size">${fmtBytes(item.bytes)}</div>
       <div class="bar-wrap"><div class="bar" style="width:${pct}%"></div></div>

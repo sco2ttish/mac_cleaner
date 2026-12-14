@@ -71,6 +71,17 @@ class ScanTest(unittest.TestCase):
             self.assertEqual(items[0].path, str(big))
             self.assertEqual(items[0].kind, "bigfile")
 
+    def test_dir_listing_lists_top_level(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "sub").mkdir()
+            (d / "sub" / "f.txt").write_bytes(b"x" * 100)
+            (d / "big.bin").write_bytes(b"y" * 10000)
+            listing = scan._dir_listing(d)
+            names = [n for n, _ in listing]
+            self.assertIn("big.bin", names)
+            self.assertIn("sub", names)
+
 
 if __name__ == "__main__":
     unittest.main()

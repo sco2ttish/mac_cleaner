@@ -18,14 +18,32 @@ LLMVerdict = dict  # {tier: str, reason: str, confidence: float}
 _TOKEN_CACHE: dict[str, tuple[str, float]] = {}
 
 
+def _fmt_bytes(b: int) -> str:
+    if b >= 1_000_000_000:
+        return f"{b / 1_000_000_000:.1f} GB"
+    if b >= 1_000_000:
+        return f"{b / 1_000_000:.0f} MB"
+    if b >= 1_000:
+        return f"{b / 1_000:.0f} KB"
+    return f"{b} B"
+
+
 def _build_prompt(items: list[ScanItem]) -> str:
-    listing = "\n".join(f"- {i.path} | kind={i.kind} | {i.bytes} bytes" for i in items)
+    lines = []
+    for i in items:
+        line = f"- {i.path} | kind={i.kind} | {_fmt_bytes(i.bytes)}"
+        if i.details:
+            top = ", ".join(f"{n} ({_fmt_bytes(v)})" for n, v in i.details[:12])
+            line += f" | contains: {top}"
+        lines.append(line)
+    listing = "\n".join(lines)
     return (
-        "You are classifying whether it is safe to delete local files/folders on macOS. "
-        "For each path choose a tier: 'safe' (a cache or regenerable artifact), "
-        "'review' (app data — deleting affects the app), or 'keep' (user content — never delete). "
-        "Return ONLY a JSON object with a 'results' array, each item {path, tier, reason, confidence} "
-        "with confidence in 0.0-1.0.\n\n" + listing
+        "You are helping a user decide whether it is safe to delete files/folders on macOS. "
+        "For each path below, using its name, kind, and top-level contents (when given), produce:\n"
+        "- tier: 'safe' (a cache or regenerable artifact), 'review' (app data — deleting affects the app), or 'keep' (user content — never delete).\n"
+        "- reason: ONE concise sentence describing WHAT this is, WHAT'S inside it, and WHY it's safe to delete or needs review.\n"
+        "- confidence: 0.0-1.0.\n"
+        "Return ONLY a JSON object with a 'results' array, each item {path, tier, reason, confidence}.\n\n" + listing
     )
 
 
