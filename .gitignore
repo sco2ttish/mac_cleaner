@@ -3,3 +3,4 @@ __pycache__/
 scan.json
 config.json
 .superpowers/
+.DS_Store

@@ -96,7 +96,8 @@ def main() -> None:
     server_thread.start()
 
     url = f"http://127.0.0.1:{port}/?token={token}"
-    print(f"Mac Cleaner serving at {url}")
+    # Never log the token — print the base URL only.
+    print(f"Mac Cleaner serving at http://127.0.0.1:{port}")
     webbrowser.open(url)
 
     # Block until the server shuts down (idle timeout); then exit.

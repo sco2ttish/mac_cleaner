@@ -63,7 +63,7 @@ def _get_access_token(provider: Provider) -> str:
         "https://ngw.devices.sberbank.ru:9443/api/v2/oauth",
         headers,
         "scope=GIGACHAT_API_PERS",
-        ssl_verify=False,
+        ssl_verify=provider.ssl_verify,
     )
     token = resp["access_token"]
     expires_in = float(resp.get("expires_in", 1800))
