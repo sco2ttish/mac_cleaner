@@ -1,0 +1,425 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Mac Storage Scan</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  :root {
+    /* layout: utility dashboard — cool neutral ground, single teal accent for magnitude, status pill colors */
+    --bg: #f3f5f7;
+    --surface: #ffffff;
+    --surface-2: #eef1f4;
+    --fg: #16202b;
+    --fg-2: #5b6672;
+    --fg-3: #8b96a2;
+    --border: #e3e8ee;
+    --accent: #0e7490;
+    --accent-ink: #0b5f77;
+    --good: #15803d;
+    --good-bg: #e7f4ec;
+    --warn: #b45309;
+    --warn-bg: #fbf0df;
+    --keep: #64748b;
+    --keep-bg: #eceff2;
+    --bar: #0e7490;
+    --bar-track: #e6eaef;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1117;
+      --surface: #161c24;
+      --surface-2: #1c232c;
+      --fg: #e6eaf0;
+      --fg-2: #a4adb8;
+      --fg-3: #77828e;
+      --border: #28313c;
+      --accent: #2dd4bf;
+      --accent-ink: #7fe7db;
+      --good: #34d399;
+      --good-bg: #123526;
+      --warn: #fbbf24;
+      --warn-bg: #3a2c12;
+      --keep: #94a3b8;
+      --keep-bg: #242c35;
+      --bar: #2dd4bf;
+      --bar-track: #232b35;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1117;
+    --surface: #161c24;
+    --surface-2: #1c232c;
+    --fg: #e6eaf0;
+    --fg-2: #a4adb8;
+    --fg-3: #77828e;
+    --border: #28313c;
+    --accent: #2dd4bf;
+    --accent-ink: #7fe7db;
+    --good: #34d399;
+    --good-bg: #123526;
+    --warn: #fbbf24;
+    --warn-bg: #3a2c12;
+    --keep: #94a3b8;
+    --keep-bg: #242c35;
+    --bar: #2dd4bf;
+    --bar-track: #232b35;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 980px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 120px;
+  }
+  .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+
+  /* Hero */
+  .hero { padding: 8px 0 24px; }
+  .eyebrow {
+    font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--fg-3); margin: 0 0 8px;
+  }
+  h1 { font-family: "Space Grotesk", "Inter", sans-serif; font-weight: 700; font-size: clamp(26px, 5vw, 34px); margin: 0 0 6px; letter-spacing: -0.02em; text-wrap: balance; }
+  .sub { color: var(--fg-2); font-size: 15px; margin: 0 0 4px; max-width: 62ch; }
+  .readonly {
+    display: inline-flex; align-items: center; gap: 7px; margin-top: 12px;
+    font-size: 13px; color: var(--fg-2); background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px;
+  }
+  .readonly .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+
+  /* Stat tiles */
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 22px 0 8px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+  .tile .k { font-size: 12px; color: var(--fg-2); margin: 0 0 6px; }
+  .tile .v { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -0.01em; }
+  .tile .v small { font-size: 13px; font-weight: 500; color: var(--fg-3); }
+  .tile.good .v { color: var(--good); }
+  .tile.warn .v { color: var(--warn); }
+  .tile .d { font-size: 12px; color: var(--fg-3); margin-top: 4px; }
+
+  /* Controls */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 18px 0 10px; }
+  .btn {
+    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); color: var(--fg);
+    border-radius: 9px; padding: 8px 13px; transition: background .12s, border-color .12s;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  :root[data-theme="dark"] .btn.primary, @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #05201c; } }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+  .chip {
+    font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); color: var(--fg-2);
+    border-radius: 999px; padding: 6px 12px;
+  }
+  .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+  /* Sections */
+  section { margin-top: 30px; }
+  .sec-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .sec-head h2 { font-family: "Space Grotesk", sans-serif; font-size: 19px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  .sec-head .sum { font-family: "JetBrains Mono", monospace; font-size: 13px; color: var(--fg-2); }
+  .sec-sub { color: var(--fg-2); font-size: 13.5px; margin: 0 0 14px; }
+
+  .rows { display: flex; flex-direction: column; gap: 10px; }
+  .row {
+    display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 0 14px; align-items: center;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px;
+  }
+  .row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+  .row .body { min-width: 0; }
+  .row .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row .name { font-weight: 600; font-size: 14.5px; }
+  .row .path { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--fg-3); word-break: break-all; margin-top: 1px; }
+  .row .note { font-size: 12.5px; color: var(--fg-2); margin-top: 5px; }
+  .row .size { text-align: right; font-family: "JetBrains Mono", monospace; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .row .bar-wrap { grid-column: 2 / -1; height: 6px; background: var(--bar-track); border-radius: 3px; overflow: hidden; margin-top: 2px; }
+  .row .bar { height: 100%; background: var(--bar); border-radius: 3px; min-width: 3px; }
+  .row.keep { opacity: .78; }
+  .row.keep input { opacity: .45; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600;
+    border-radius: 999px; padding: 3px 9px; white-space: nowrap;
+  }
+  .pill .pd { width: 6px; height: 6px; border-radius: 50%; }
+  .pill.safe { background: var(--good-bg); color: var(--good); } .pill.safe .pd { background: var(--good); }
+  .pill.review { background: var(--warn-bg); color: var(--warn); } .pill.review .pd { background: var(--warn); }
+  .pill.keep { background: var(--keep-bg); color: var(--keep); } .pill.keep .pd { background: var(--keep); }
+
+  .details { grid-column: 2 / -1; margin-top: 4px; }
+  .details summary { font-size: 12px; color: var(--fg-3); cursor: pointer; list-style: none; }
+  .details summary::-webkit-details-marker { display: none; }
+  .details summary::before { content: "▸ "; color: var(--fg-3); }
+  .details[open] summary::before { content: "▾ "; }
+  .details ul { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  .details li { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--fg-2); }
+  .details li span:last-child { font-family: "JetBrains Mono", monospace; color: var(--fg-3); white-space: nowrap; }
+
+  /* Big-files table */
+  .table { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .table .thead, .table .trow { display: grid; grid-template-columns: minmax(0,1.4fr) 90px 110px; gap: 12px; padding: 10px 15px; align-items: center; }
+  .table .thead { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--fg-3); border-bottom: 1px solid var(--border); font-family: "JetBrains Mono", monospace; }
+  .table .trow { border-bottom: 1px solid var(--border); font-size: 13px; }
+  .table .trow:last-child { border-bottom: none; }
+  .table .fname { font-weight: 600; word-break: break-word; }
+  .table .fpath { display: block; font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--fg-3); word-break: break-all; margin-top: 1px; }
+  .table .fsize { font-family: "JetBrains Mono", monospace; font-weight: 600; text-align: right; }
+  .table .ftag { text-align: right; }
+
+  /* Sticky selection bar */
+  .selbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 10px 0 10px;
+    transform: translateY(110%); transition: transform .18s ease;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .selbar.show { transform: translateY(0); }
+  .selbar .inner {
+    max-width: 980px; margin: 0 auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .selbar .tally { font-size: 14px; }
+  .selbar .tally b { font-family: "JetBrains Mono", monospace; }
+  .selbar .hint { font-size: 12px; color: var(--fg-3); flex: 1; min-width: 200px; }
+
+  a { color: var(--accent); }
+  @media (max-width: 640px) {
+    .tiles { grid-template-columns: repeat(2, 1fr); }
+    .row { grid-template-columns: 26px minmax(0,1fr); }
+    .row .size { grid-column: 2; text-align: left; }
+    .table .thead { display: none; }
+    .table .trow { grid-template-columns: minmax(0,1fr) auto; }
+    .table .ftag { grid-column: 1 / -1; text-align: left; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main class="wrap">
+  <div class="hero">
+    <p class="eyebrow">Read-only scan · 12 Dec 2026</p>
+    <h1>Mac Storage Scan</h1>
+    <p class="sub">Big files, caches, and old backups on this Mac, ranked by how much space they can give back. Select items to build a cleanup plan — nothing is deleted from this page.</p>
+    <span class="readonly"><span class="dot"></span> Read-only — no files were modified or deleted</span>
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><p class="k">Free space</p><div class="v">13<small> GB</small></div><div class="d">of 228 GB</div></div>
+    <div class="tile warn"><p class="k">Disk full</p><div class="v">94<small>%</small></div><div class="d">Data volume</div></div>
+    <div class="tile good"><p class="k">Safe to clear</p><div class="v" id="tileSafe">26<small> GB</small></div><div class="d">caches &amp; builds</div></div>
+    <div class="tile"><p class="k">Old backups</p><div class="v" id="tileBackups">3.2<small> GB</small></div><div class="d">stale copies</div></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn primary" id="selectSafe">Select all safe caches</button>
+    <button class="btn" id="clearSel">Clear selection</button>
+    <button class="btn" id="copyPaths">Copy selected paths</button>
+  </div>
+  <div class="chips" role="group" aria-label="Filter sections">
+    <button class="chip" data-filter="all" aria-pressed="true">All</button>
+    <button class="chip" data-filter="caches" aria-pressed="false">Caches</button>
+    <button class="chip" data-filter="backups" aria-pressed="false">Old backups</button>
+    <button class="chip" data-filter="appdata" aria-pressed="false">App data</button>
+  </div>
+
+  <div id="sections"></div>
+
+  <section id="files">
+    <div class="sec-head"><h2>Largest individual files</h2><span class="sum">over 500 MB</span></div>
+    <p class="sec-sub">Where the space actually sits. These map back to the rows above, not separate targets.</p>
+    <div class="table">
+      <div class="thead"><span>File</span><span>Size</span><span>Belongs to</span></div>
+      <div id="fileRows"></div>
+    </div>
+  </section>
+</main>
+
+<div class="selbar" id="selbar">
+  <div class="inner">
+    <span class="tally" id="tally">0 items selected</span>
+    <span class="hint">Deletion needs your approval in chat — this page only plans.</span>
+    <button class="btn primary" id="copyPaths2">Copy selected paths</button>
+  </div>
+</div>
+
+<script>
+  const ITEMS = [
+    // caches — safe
+    { id:'gradle', sec:'caches', tier:'safe', name:'Gradle cache', path:'~/.gradle', bytes:7.1e9,
+      note:'Build & dependency cache — Gradle re-downloads on the next build.',
+      details:[['caches','5.4 GB'],['wrapper','912 MB'],['daemon','652 MB']] },
+    { id:'libcaches', sec:'caches', tier:'safe', name:'App & system caches', path:'~/Library/Caches', bytes:6.6e9,
+      note:'Per-app caches (Google, VS Code updater, DeepSeek, Playwright …). Apps rebuild them.',
+      details:[['Google','1.5 GB'],['com.microsoft.VSCode.ShipIt','1.4 GB'],['@deepseek-aidsh-desktop-updater','692 MB'],['ms-playwright','554 MB'],['@mmx-agentelectron-updater','382 MB'],['Steam','376 MB'],['kimi-desktop-updater','376 MB'],['ai.perplexity.macv3','191 MB'],['Homebrew','173 MB'],['pip','126 MB'],['go-build','119 MB']] },
+    { id:'npm', sec:'caches', tier:'safe', name:'npm cache', path:'~/.npm', bytes:6.1e9,
+      note:'Package cache — re-downloads on next install.',
+      details:[['_cacache','4.6 GB'],['_npx','1.5 GB']] },
+    { id:'dotcache', sec:'caches', tier:'safe', name:'User cache', path:'~/.cache', bytes:3.0e9,
+      note:'uv, Codex runtimes, and Hugging Face model cache.',
+      details:[['uv','1.9 GB'],['codex-runtimes','748 MB'],['huggingface','259 MB'],['n8n','122 MB']] },
+    { id:'nuget', sec:'caches', tier:'safe', name:'NuGet cache', path:'~/.nuget', bytes:1.7e9, note:'.NET package cache.' },
+    { id:'logs', sec:'caches', tier:'safe', name:'Logs', path:'~/Library/Logs', bytes:727e6, note:'App logs; a few may be in active use.' },
+    { id:'derived', sec:'caches', tier:'safe', name:'Xcode DerivedData', path:'~/Library/Developer/Xcode/DerivedData', bytes:316e6, note:'Xcode build artifacts.' },
+    { id:'coreSim', sec:'caches', tier:'safe', name:'CoreSimulator data', path:'~/Library/Developer/CoreSimulator', bytes:192e6, note:'Local simulator data (the 18 GB iOS runtime is a separate volume).' },
+
+    // backups — review
+    { id:'winePrev', sec:'backups', tier:'review', name:'Old Wine runtimes', path:'…/winebottle/Runtimes/*.previous', bytes:2.4e9,
+      note:'Two superseded Wine runtime copies, kept as rollback. Safe to remove once the current one works.' },
+    { id:'wallpaper', sec:'backups', tier:'review', name:'Aerial wallpaper video', path:'…/com.apple.wallpaper/aerials/videos/…', bytes:615e6,
+      note:'A 2024 screensaver clip; macOS re-downloads it if needed.', age:'Oct 2024' },
+    { id:'cursorZip', sec:'backups', tier:'review', name:'Cursor installer zip', path:'…/Caches/cursor-updater/pending/…', bytes:151e6,
+      note:'An old app installer left in pending updates.' },
+
+    // app data — review / keep
+    { id:'avd', sec:'appdata', tier:'review', name:'Android emulator (AVD)', path:'~/.android/avd', bytes:18e9,
+      note:'Pixel 8 image + snapshots. Delete if you no longer run the Android emulator.',
+      details:[['userdata-qemu.img.qcow2','16.4 GB'],['snapshots/default_boot/ram.bin','2.6 GB'],['sdcard.img','536 MB']] },
+    { id:'claudeVm', sec:'appdata', tier:'keep', name:'Claude Code VM bundle', path:'…/Claude/vm_bundles', bytes:12e9,
+      note:'Claude Code’s local VM — in active use. Do not delete.' },
+    { id:'simRuntime', sec:'appdata', tier:'review', name:'iOS Simulator runtime', path:'iOS_22C150 (mounted volume)', bytes:18e9,
+      note:'18 GB simulator image. Remove with xcrun simctl if you don’t need iOS simulators.' },
+    { id:'steam', sec:'appdata', tier:'review', name:'Steam library', path:'…/Application Support/Steam', bytes:10e9,
+      note:'Uninstall games you don’t play.',
+      details:[['Hollywood Animal','3.9 GB'],['Unsolved Case','1.2 GB'],['Net Worthless','952 MB'],['War Thunder','805 MB'],['Loco Motive','621 MB'],['Ghost in the SQL Data','533 MB']] },
+    { id:'wineBottles', sec:'appdata', tier:'review', name:'Wine bottles (active)', path:'…/winebottle (excl. old runtimes)', bytes:5.9e9, note:'Wine app data.' },
+    { id:'cellar', sec:'appdata', tier:'review', name:'Homebrew Cellar', path:'/opt/homebrew/Cellar', bytes:4.6e9, note:'Installed formulae; removal needs sudo.' },
+    { id:'appshare', sec:'appdata', tier:'review', name:'App data', path:'~/.local/share', bytes:2.5e9, note:'Per-app data.' },
+    { id:'nvm', sec:'appdata', tier:'review', name:'Node versions', path:'~/.nvm', bytes:2.4e9, note:'Installed Node versions.' },
+    { id:'vscodeExt', sec:'appdata', tier:'review', name:'VS Code extensions', path:'~/.vscode/extensions', bytes:2.0e9, note:'Installed extensions.' },
+    { id:'dsh', sec:'appdata', tier:'review', name:'DeepSeek data', path:'~/.dsh', bytes:1.1e9, note:'DeepSeek desktop data.' },
+    { id:'dotnet', sec:'appdata', tier:'review', name:'.NET SDKs', path:'~/.dotnet', bytes:649e6, note:'.NET SDKs and runtimes.' },
+  ];
+
+  const FILES = [
+    { name:'userdata-qemu.img.qcow2', path:'~/.android/avd/Pixel_8.avd/', bytes:16446980096, tag:'AVD' },
+    { name:'rootfs.img', path:'…/Claude/vm_bundles/claudevm.bundle/', bytes:10737418240, tag:'Claude VM' },
+    { name:'ram.bin', path:'~/.android/avd/Pixel_8.avd/snapshots/', bytes:2655018860, tag:'AVD' },
+    { name:'resources.assets.resS', path:'…/Steam/…/Hollywood Animal.app/', bytes:1598155568, tag:'Steam' },
+    { name:'rootfs.img.zst', path:'…/claudevm.bundle/', bytes:1246870942, tag:'Claude VM' },
+    { name:'rootfs.img.zst', path:'…/vm_bundles/warm/…/', bytes:1227484424, tag:'Claude VM' },
+    { name:'sessiondata.img', path:'…/claudevm.bundle/', bytes:1198612480, tag:'Claude VM' },
+    { name:'db_sqlite', path:'…/Telegram/postbox/db/', bytes:1022844928, tag:'Telegram' },
+    { name:'Net Worthless.pck', path:'…/Steam/…/Net Worthless.app/', bytes:820942288, tag:'Steam' },
+    { name:'crx_cache', path:'…/GoogleUpdater/crx_cache/', bytes:788815582, tag:'Updater' },
+    { name:'FE876489….mov', path:'…/com.apple.wallpaper/aerials/videos/', bytes:615615478, tag:'Wallpaper' },
+    { name:'sdcard.img', path:'~/.android/avd/Pixel_8.avd/', bytes:536870912, tag:'AVD' },
+  ];
+
+  const SECS = {
+    caches: { title:'Caches & build artifacts', sub:'Rebuildable — safe to clear. Apps and tools re-download or regenerate these.' },
+    backups: { title:'Old backups & stale files', sub:'Review before deleting. Old copies and leftovers that aren’t needed anymore.' },
+    appdata: { title:'Large app data', sub:'Your call — removing these frees space but affects the app they belong to.' },
+  };
+  const TIER_LABEL = { safe:'Safe', review:'Review', keep:'Active — keep' };
+
+  function fmt(b){ if(b>=1e9) return (b/1e9).toFixed(b>=10e9?0:1)+' GB'; if(b>=1e6) return (b/1e6).toFixed(0)+' MB'; return (b/1e3).toFixed(0)+' KB'; }
+  function fmtWhole(b){ if(b>=1e9) return (b/1e9).toFixed(b>=10e9?0:1)+' GB'; if(b>=1e6) return Math.round(b/1e6)+' MB'; return ''; }
+
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  function rowHTML(it, max) {
+    const pct = Math.max(3, Math.round(it.bytes / max * 100));
+    const sel = it.tier === 'keep' ? '' : `<input type="checkbox" data-id="${it.id}" ${it.tier==='keep'?'disabled':''}>`;
+    const details = it.details ? `<details class="details"><summary>Breakdown</summary><ul>${it.details.map(d=>`<li><span>${esc(d[0])}</span><span>${esc(d[1])}</span></li>`).join('')}</ul></details>` : '';
+    const age = it.age ? `<span class="pill review" style="background:transparent;color:var(--fg-3)"><span class="pd" style="background:var(--fg-3)"></span>${esc(it.age)}</span>` : '';
+    return `<div class="row ${it.tier}">
+      ${sel}
+      <div class="body">
+        <div class="top"><span class="name">${esc(it.name)}</span><span class="pill ${it.tier}"><span class="pd"></span>${TIER_LABEL[it.tier]}</span>${age}</div>
+        <div class="path">${esc(it.path)}</div>
+        <div class="note">${esc(it.note)}</div>
+      </div>
+      <div class="size">${fmt(it.bytes)}</div>
+      <div class="bar-wrap"><div class="bar" style="width:${pct}%"></div></div>
+      ${details}
+    </div>`;
+  }
+
+  const sectionsEl = document.getElementById('sections');
+  let total = 0;
+  for (const secId of ['caches','backups','appdata']) {
+    const items = ITEMS.filter(i => i.sec === secId);
+    const max = Math.max(...items.map(i => i.bytes));
+    const sum = items.reduce((a,i)=>a+i.bytes,0);
+    const sec = SECS[secId];
+    const el = document.createElement('section');
+    el.dataset.sec = secId;
+    el.innerHTML = `<div class="sec-head"><h2>${esc(sec.title)}</h2><span class="sum">${fmt(sum)} total</span></div>
+      <p class="sec-sub">${esc(sec.sub)}</p>
+      <div class="rows">${items.map(i=>rowHTML(i,max)).join('')}</div>`;
+    sectionsEl.appendChild(el);
+  }
+
+  const fileRows = document.getElementById('fileRows');
+  fileRows.innerHTML = FILES.map(f => `<div class="trow">
+      <span><span class="fname">${esc(f.name)}</span><span class="fpath">${esc(f.path)}</span></span>
+      <span class="fsize">${fmtWhole(f.bytes)}</span>
+      <span class="ftag"><span class="pill keep"><span class="pd"></span>${esc(f.tag)}</span></span>
+    </div>`).join('');
+
+  // selection
+  const sel = new Set();
+  const selbar = document.getElementById('selbar');
+  const tally = document.getElementById('tally');
+  function refresh(){
+    let bytes = 0, n = 0;
+    sel.forEach(id => { const it = ITEMS.find(i=>i.id===id); if(it){ bytes += it.bytes; n++; } });
+    tally.textContent = `${n} item${n===1?'':'s'} · ${fmt(bytes)} selected`;
+    selbar.classList.toggle('show', n > 0);
+  }
+  document.addEventListener('change', e => {
+    if (e.target.matches('input[data-id]')) {
+      if (e.target.checked) sel.add(e.target.dataset.id); else sel.delete(e.target.dataset.id);
+      refresh();
+    }
+  });
+  document.getElementById('selectSafe').onclick = () => {
+    ITEMS.filter(i=>i.tier==='safe').forEach(i=>{ sel.add(i.id); const c=document.querySelector(`input[data-id="${i.id}"]`); if(c) c.checked=true; });
+    refresh();
+  };
+  document.getElementById('clearSel').onclick = () => {
+    sel.clear(); document.querySelectorAll('input[data-id]').forEach(c=>c.checked=false); refresh();
+  };
+  function copyPaths(){
+    const paths = [...sel].map(id => ITEMS.find(i=>i.id===id).path);
+    const text = paths.join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(()=>fallbackCopy(text));
+    } else fallbackCopy(text);
+  }
+  function fallbackCopy(text){
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){} document.body.removeChild(ta);
+  }
+  document.getElementById('copyPaths').onclick = copyPaths;
+  document.getElementById('copyPaths2').onclick = copyPaths;
+
+  // filters
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.onclick = () => {
+      document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed','false'));
+      chip.setAttribute('aria-pressed','true');
+      const f = chip.dataset.filter;
+      document.querySelectorAll('section[data-sec]').forEach(sec => {
+        sec.style.display = (f==='all' || sec.dataset.sec===f) ? '' : 'none';
+      });
+      document.getElementById('files').style.display = (f==='all') ? '' : 'none';
+    };
+  });
+</script>

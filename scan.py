@@ -1,0 +1,138 @@
+"""Read-only disk scan: caches, big files, and old backups under a home dir."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+# Known cache dirs (relative to home) — regenerable, safe to clear.
+CACHE_DIRS = [
+    ".npm",
+    ".nuget",
+    ".cache",
+    ".gradle",
+    "Library/Caches",
+    "Library/Logs",
+    "Library/Developer/Xcode/DerivedData",
+    "Library/Developer/CoreSimulator",
+]
+
+# Known app-data dirs (relative to home) — deleting affects the owning app.
+APPDATA_DIRS = [
+    ".nvm",
+    ".vscode",
+    ".local/share",
+    ".dsh",
+    ".dotnet",
+]
+
+IOS_BACKUP = "Library/Application Support/MobileSync/Backup"
+
+
+@dataclass
+class ScanItem:
+    path: str
+    bytes: int
+    kind: str  # 'cache' | 'appdata' | 'bigfile' | 'backup'
+    age_days: int | None = None
+    note: str = ""
+    details: list[tuple[str, int]] | None = None
+    selectable: bool = True
+
+
+def _dir_size_bytes(path: Path) -> int:
+    """Size of a directory via `du -sk` (returns bytes, 0 on error/missing)."""
+    proc = subprocess.run(
+        ["du", "-sk", str(path)], capture_output=True, text=True
+    )
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return 0
+    try:
+        return int(proc.stdout.split()[0]) * 1024
+    except (ValueError, IndexError):
+        return 0
+
+
+def _find_paths(home: Path, args: list[str]) -> list[Path]:
+    proc = subprocess.run(
+        ["find", str(home), *args], capture_output=True, text=True
+    )
+    if proc.returncode != 0:
+        return []
+    return [Path(line) for line in proc.stdout.splitlines() if line.strip()]
+
+
+def _collect_big_files(home: Path) -> list[ScanItem]:
+    items: list[ScanItem] = []
+    for p in _find_paths(home, ["-type", "f", "-size", "+500M"]):
+        try:
+            size = os.stat(p).st_size
+        except OSError:
+            continue
+        items.append(ScanItem(path=str(p), bytes=size, kind="bigfile"))
+    return items
+
+
+def _collect_snapshots() -> list[ScanItem]:
+    """Time Machine local snapshots (system-wide; needs root to delete)."""
+    proc = subprocess.run(
+        ["tmutil", "listlocalsnapshots", "/"], capture_output=True, text=True
+    )
+    if proc.returncode != 0:
+        return []
+    items: list[ScanItem] = []
+    for line in proc.stdout.splitlines():
+        line = line.strip()
+        if line and not line.startswith("Snapshots for"):
+            items.append(
+                ScanItem(
+                    path=line,
+                    bytes=0,
+                    kind="backup",
+                    note="Time Machine local snapshot (delete needs root)",
+                    selectable=False,
+                )
+            )
+    return items
+
+
+def collect_items(home: Path) -> list[ScanItem]:
+    """Read-only scan of `home`, returning cache/appdata/bigfile/backup items."""
+    items: list[ScanItem] = []
+
+    for rel in CACHE_DIRS:
+        p = home / rel
+        if p.exists():
+            items.append(
+                ScanItem(path=str(p), bytes=_dir_size_bytes(p), kind="cache")
+            )
+
+    for rel in APPDATA_DIRS:
+        p = home / rel
+        if p.exists():
+            items.append(
+                ScanItem(path=str(p), bytes=_dir_size_bytes(p), kind="appdata")
+            )
+
+    items.extend(_collect_big_files(home))
+
+    # Old backups: *.previous / *.old directory copies.
+    for p in _find_paths(
+        home, ["-type", "d", "(", "-name", "*.previous", "-o", "-name", "*.old", ")"]
+    ):
+        items.append(
+            ScanItem(path=str(p), bytes=_dir_size_bytes(p), kind="backup")
+        )
+
+    ios = home / IOS_BACKUP
+    if ios.exists():
+        items.append(
+            ScanItem(path=str(ios), bytes=_dir_size_bytes(ios), kind="backup")
+        )
+
+    if home == Path.home():
+        items.extend(_collect_snapshots())
+
+    return items

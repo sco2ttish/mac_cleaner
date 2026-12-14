@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+scan.json
+config.json
+.superpowers/
