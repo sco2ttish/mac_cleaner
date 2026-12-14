@@ -23,6 +23,7 @@ class Handler(BaseHTTPRequestHandler):
     token: str = ""
     dashboard_path: str = ""
     last_activity: float = 0.0
+    rescan_fn = None
 
     def _mark(self) -> None:
         type(self).last_activity = time.time()
@@ -84,6 +85,10 @@ class Handler(BaseHTTPRequestHandler):
             self._handle_delete(body)
         elif path == "/config":
             self._handle_config(body)
+        elif path == "/quit":
+            self._handle_quit(body)
+        elif path == "/rescan":
+            self._handle_rescan(body)
         else:
             self._send_json(404, {"error": "not found"})
 
@@ -120,6 +125,31 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send_json(200, providers.config_summary())
 
+    def _handle_quit(self, body: dict) -> None:
+        if body.get("token") != self.token:
+            self._send_json(403, {"error": "bad token"})
+            return
+        QUIT_FLAG.set()
+        self._send_json(200, {"ok": True})
+
+    def _handle_rescan(self, body: dict) -> None:
+        if body.get("token") != self.token:
+            self._send_json(403, {"error": "bad token"})
+            return
+        if not type(self).rescan_fn:
+            self._send_json(501, {"error": "rescan not available"})
+            return
+        try:
+            data = type(self).rescan_fn()
+        except Exception as e:
+            self._send_json(500, {"error": str(e)})
+            return
+        type(self).items = data.get("items", [])
+        type(self).files = data.get("files", [])
+        type(self).llm = data.get("llm", {})
+        type(self).meta = data.get("meta", {})
+        self._send_json(200, self._data_payload())
+
     def log_message(self, format, *args):
         pass  # silence per-request logging
 
@@ -136,9 +166,23 @@ def create_server(data: dict, port: int, token: str) -> ThreadingHTTPServer:
 
 IDLE_SECONDS = 30 * 60  # shut down after 30 minutes without a request
 
+QUIT_FLAG = threading.Event()
 
-def run(data: dict, port: int, token: str) -> None:
-    server = create_server(data, port, token)
+
+def create_server(data: dict, port: int, token: str, rescan_fn=None) -> ThreadingHTTPServer:
+    Handler.items = data.get("items", [])
+    Handler.files = data.get("files", [])
+    Handler.llm = data.get("llm", {})
+    Handler.meta = data.get("meta", {})
+    Handler.token = token
+    Handler.rescan_fn = rescan_fn
+    Handler.dashboard_path = str(Path(__file__).parent / "dashboard.html")
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def run(data: dict, port: int, token: str, rescan_fn=None) -> None:
+    QUIT_FLAG.clear()
+    server = create_server(data, port, token, rescan_fn=rescan_fn)
     Handler.last_activity = time.time()
     serve_thread = threading.Thread(
         target=server.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True
@@ -146,8 +190,8 @@ def run(data: dict, port: int, token: str) -> None:
     serve_thread.start()
     try:
         while True:
-            time.sleep(5)
-            if time.time() - Handler.last_activity > IDLE_SECONDS:
+            time.sleep(1)
+            if QUIT_FLAG.is_set() or (time.time() - Handler.last_activity > IDLE_SECONDS):
                 break
     finally:
         server.shutdown()

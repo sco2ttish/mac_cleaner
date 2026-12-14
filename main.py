@@ -92,7 +92,9 @@ def main() -> None:
     port = _free_port()
     token = secrets.token_urlsafe(16)
 
-    server_thread = threading.Thread(target=server.run, args=(data, port, token), daemon=True)
+    server_thread = threading.Thread(
+        target=server.run, args=(data, port, token, lambda: build_payload(home)), daemon=True
+    )
     server_thread.start()
 
     url = f"http://127.0.0.1:{port}/?token={token}"

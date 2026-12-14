@@ -182,6 +182,8 @@
     <button class="btn" id="clearSel">Clear selection</button>
     <button class="btn danger" id="deleteBtn" disabled>Delete selected</button>
     <button class="btn" id="settingsBtn">Settings</button>
+    <button class="btn" id="rescanBtn">Re-scan</button>
+    <button class="btn" id="quitBtn">Quit</button>
   </div>
   <div class="chips" role="group" aria-label="Filter">
     <button class="chip" data-filter="all" aria-pressed="true">All</button>
@@ -504,6 +506,30 @@
       $('#filesSection').style.display = (f === 'all') ? '' : 'none';
     };
   });
+
+  // re-scan + quit
+  $('#rescanBtn').onclick = async () => {
+    const btn = $('#rescanBtn'); btn.disabled = true; btn.textContent = 'Scanning…';
+    $('#providerBadge').textContent = 'Scanning…';
+    try {
+      const resp = await fetch('/rescan', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ token: TOKEN }) });
+      const data = await resp.json();
+      DATA = data;
+      selected.clear();
+      render();
+    } catch (e) {
+      $('#providerBadge').textContent = 'Re-scan failed';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Re-scan';
+    }
+  };
+  $('#quitBtn').onclick = async () => {
+    if (!confirm('Quit Mac Cleaner? This stops the app.')) return;
+    try {
+      await fetch('/quit', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ token: TOKEN }) });
+    } catch (e) {}
+    document.body.innerHTML = '<main class="wrap"><h1>Mac Cleaner stopped</h1><p class="sub">You can close this tab.</p></main>';
+  };
 
   init();
 </script>

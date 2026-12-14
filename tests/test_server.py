@@ -9,7 +9,7 @@ from pathlib import Path
 import providers
 import safety
 from scan import ScanItem
-from server import create_server
+from server import QUIT_FLAG, create_server
 
 
 class ServerTest(unittest.TestCase):
@@ -24,6 +24,7 @@ class ServerTest(unittest.TestCase):
         providers.CONFIG_PATH = self.tmp / "config.json"
         self.server = None
         self.thread = None
+        QUIT_FLAG.clear()
 
     def tearDown(self):
         if self.server:
@@ -34,8 +35,8 @@ class ServerTest(unittest.TestCase):
         providers.CONFIG_PATH = self._orig_cfg
         self._tmp.cleanup()
 
-    def _start(self, data, token="tok"):
-        self.server = create_server(data, 0, token)
+    def _start(self, data, token="tok", rescan_fn=None):
+        self.server = create_server(data, 0, token, rescan_fn=rescan_fn)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.port = self.server.server_address[1]
@@ -66,6 +67,34 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(resp.status, 200)
             html = resp.read().decode()
         self.assertIn("<title>Mac Storage Scan</title>", html)
+
+    def test_quit_endpoint_sets_flag(self):
+        base = self._start({"items": [], "files": [], "llm": {}, "meta": {}})
+        status, _ = self._post(base + "/quit", {"token": "tok"})
+        self.assertEqual(status, 200)
+        self.assertTrue(QUIT_FLAG.is_set())
+
+    def test_quit_rejects_bad_token(self):
+        base = self._start({"items": [], "files": [], "llm": {}, "meta": {}})
+        status, _ = self._post(base + "/quit", {"token": "wrong"})
+        self.assertEqual(status, 403)
+
+    def test_rescan_endpoint_updates_data(self):
+        def rescan_fn():
+            return {
+                "items": [],
+                "files": [{"name": "new.bin", "path": "/x", "bytes": 5, "tag": "T"}],
+                "llm": {},
+                "meta": {"provider": "custom"},
+            }
+
+        base = self._start(
+            {"items": [], "files": [], "llm": {}, "meta": {}}, rescan_fn=rescan_fn
+        )
+        status, data = self._post(base + "/rescan", {"token": "tok"})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["files"][0]["name"], "new.bin")
+        self.assertEqual(data["meta"]["provider"], "custom")
 
     def test_delete_endpoint_rejects_bad_token(self):
         base = self._start({"items": [], "files": [], "llm": {}, "meta": {}})
