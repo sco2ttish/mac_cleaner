@@ -1,0 +1,5 @@
+#!/bin/zsh
+# Mac Cleaner launcher — runs the read-only scan + dashboard, exits when idle.
+PROJECT="$HOME/my_projects/mac_cleaner"
+LOG="$HOME/Library/Logs/mac-cleaner.log"
+exec /usr/bin/python3 "$PROJECT/main.py" >> "$LOG" 2>&1
