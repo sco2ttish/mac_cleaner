@@ -11,6 +11,8 @@ A small, self-contained macOS utility that scans your disk (read-only), shows a 
 - **Browser dashboard** — check items, see sizes, filter, delete, re-scan, quit.
 - **Zero dependencies** — Python 3 standard library only.
 
+<img width="963" height="690" alt="Screenshot 2026-12-15 at 17 03 11" src="https://github.com/user-attachments/assets/ed667bc4-38b2-4c4d-a723-4f1138dd1c8a" />
+
 ## Requirements
 
 - macOS (Apple Silicon or Intel), Python 3 (standard library only — no pip installs).
